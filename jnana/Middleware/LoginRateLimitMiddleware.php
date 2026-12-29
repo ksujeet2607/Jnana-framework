@@ -64,12 +64,7 @@ final class LoginRateLimitMiddleware implements MiddlewareInterface
                     ]);
             }
 
-            return $response
-                ->setStatusCode(429)
-                ->addHeader('Content-Type', 'text/html; charset=utf-8')
-                ->addHeader('Cache-Control', 'no-store')
-                ->addHeader('Retry-After', (string) $retryAfter)
-                ->setBody('Too many login attempts. Please wait before trying again.');
+            throw new \RuntimeException('Too many login attempts. Please wait before trying again.');
 
         }
 
