@@ -4,7 +4,7 @@
 
 `jnana/framework` is the reusable runtime. It owns HTTP abstractions, routing, middleware dispatch, dependency-injection integration, configuration loading, template rendering, security primitives, and framework helpers. It must not depend on application-specific entities, services, controllers, or configuration files.
 
-The consuming project (`jnana/jnana` or another application) owns domain code and runtime configuration. Composer maps `Core\\` to `core/` and `Library\\` to `jnana/`; the application maps `App\\` to its own `app/` directory.
+The consuming project (`jnana/jnana` or another application) owns domain code and runtime configuration. Composer maps `Core\\` to `core/` and `Jnana\\` to `jnana/`; the application maps `App\\` to its own `app/` directory.
 
 ## Main areas
 
@@ -38,7 +38,7 @@ A route-not-found, method-not-allowed, authorization, CSRF or application except
 
 Allowed: application code depends on framework contracts and services.
 
-Not allowed: framework core imports application concrete classes such as `App\\Entities\\User` or `App\\Services\\...`. Where application behavior is required, define a contract under `Library\\Contracts` or use an application-owned DI binding. `AppContextInterface` and `Authenticatable` are examples of this boundary.
+Not allowed: framework core imports application concrete classes such as `App\\Entities\\User` or `App\\Services\\...`. Where application behavior is required, define a contract under `Jnana\\Contracts` or use an application-owned DI binding. `AppContextInterface` and `Authenticatable` are examples of this boundary.
 
 ## Compatibility rules for maintainers
 

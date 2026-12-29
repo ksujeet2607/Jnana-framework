@@ -2,11 +2,11 @@
 
 ## Request and response types
 
-Use `Library\\Http\\Request`, `Library\\Http\\Response` and `Library\\Http\\RedirectResponse`. They are Jnana abstractions, not PSR-7 objects. The request is created for each incoming HTTP request and registered in the container. The response stores status, headers and body and is sent by the framework's request lifecycle.
+Use `Jnana\\Http\\Request`, `Jnana\\Http\\Response` and `Jnana\\Http\\RedirectResponse`. They are Jnana abstractions, not PSR-7 objects. The request is created for each incoming HTTP request and registered in the container. The response stores status, headers and body and is sent by the framework's request lifecycle.
 
 ## Controller base class
 
-Application controllers should normally extend an application-owned base controller, which itself extends `Library\\Http\\Controllers\\BaseController`:
+Application controllers should normally extend an application-owned base controller, which itself extends `Jnana\\Http\\Controllers\\BaseController`:
 
 ```php
 namespace App\Controllers;

@@ -343,8 +343,6 @@ class Request
         };
     }
 
-
-
     public function validate(
         string|BaseValidator|array $validator,
         bool $throw = false

@@ -51,16 +51,26 @@ final class LoginRateLimitMiddleware implements MiddlewareInterface
                 $window
             );
 
+            if($request->isAjax() || $request->isApiRequest()) {
+                return $response
+                    ->setStatusCode(429)
+                    ->addHeader('Content-Type', 'application/json; charset=utf-8')
+                    ->addHeader('Cache-Control', 'no-store')
+                    ->addHeader('Retry-After', (string) $retryAfter)
+                    ->setBody([
+                        'error' => 'rate_limit_exceeded',
+                        'message' => 'Too many login attempts. Please wait before trying again.',
+                        'retry_after' => $retryAfter,
+                    ]);
+            }
+
             return $response
                 ->setStatusCode(429)
-                ->addHeader('Content-Type', 'application/json; charset=utf-8')
+                ->addHeader('Content-Type', 'text/html; charset=utf-8')
                 ->addHeader('Cache-Control', 'no-store')
                 ->addHeader('Retry-After', (string) $retryAfter)
-                ->setBody([
-                    'error' => 'rate_limit_exceeded',
-                    'message' => 'Too many login attempts. Please wait before trying again.',
-                    'retry_after' => $retryAfter,
-                ]);
+                ->setBody('Too many login attempts. Please wait before trying again.');
+
         }
 
         return $next($request, $response);

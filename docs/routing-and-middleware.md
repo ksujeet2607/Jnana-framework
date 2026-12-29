@@ -49,7 +49,7 @@ The route path becomes `/admin/reports`. Prefix normalization adds a leading sla
 
 ## Middleware attributes
 
-`Library\\Middleware\\Middleware` can be attached at controller or method level; route attributes can also receive middleware as their constructor argument. Middleware is combined in this order:
+`Jnana\\Middleware\\Middleware` can be attached at controller or method level; route attributes can also receive middleware as their constructor argument. Middleware is combined in this order:
 
 1. controller-level middleware,
 2. route-group middleware,
@@ -75,7 +75,7 @@ final class ExampleMiddleware implements MiddlewareInterface
 }
 ```
 
-Always return a `Library\\Http\\Response`. Do not assume a PSR-7 response; Jnana uses its own Request/Response classes.
+Always return a `Jnana\\Http\\Response`. Do not assume a PSR-7 response; Jnana uses its own Request/Response classes.
 
 ## Global middleware
 

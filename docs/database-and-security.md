@@ -2,7 +2,7 @@
 
 ## Database abstractions
 
-The framework exposes `Library\\Database\\DatabaseInterface` and implementations including `Database` and `NullDatabase`. The container selects a real database adapter when database configuration is present; otherwise the skeleton can use a null database so the welcome page works without a database connection.
+The framework exposes `Jnana\\Database\\DatabaseInterface` and implementations including `Database` and `NullDatabase`. The container selects a real database adapter when database configuration is present; otherwise the skeleton can use a null database so the welcome page works without a database connection.
 
 When a database is configured, Doctrine ORM's `EntityManagerInterface` is built with attribute metadata from the application's `app/Entities` directory. Proxy classes are written to `app/Proxies` under the `App\\Proxies` namespace. The directory must be writable. Database credentials belong in environment variables or an equivalent secret store.
 
@@ -16,7 +16,7 @@ For database authentication, configure the database and ensure the user entity/t
 
 ## Application identity contracts
 
-The framework does not own the application's User entity. Implement `Library\\Contracts\\Authenticatable` on the application user model and provide an `AppContextInterface` implementation that returns the current authenticated user. Bind `AppContextInterface` to that implementation in `config/Dependencies.php`.
+The framework does not own the application's User entity. Implement `Jnana\\Contracts\\Authenticatable` on the application user model and provide an `AppContextInterface` implementation that returns the current authenticated user. Bind `AppContextInterface` to that implementation in `config/Dependencies.php`.
 
 This keeps the framework decoupled from the application's entity structure.
 

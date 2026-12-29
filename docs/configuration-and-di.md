@@ -44,7 +44,7 @@ Use manual bindings when an interface cannot be inferred or a service needs an e
 
 ### Service providers
 
-Providers implement `Library\\Contracts\\ServiceProviderInterface`. Providers listed in `definitions['providers']` and classes discovered in `app/Providers` are combined. A provider is instantiated and its `register()` method receives the `DI\\ContainerBuilder`. Keep provider constructors simple because the current discovery path instantiates providers without constructor arguments.
+Providers implement `Jnana\\Contracts\\ServiceProviderInterface`. Providers listed in `definitions['providers']` and classes discovered in `app/Providers` are combined. A provider is instantiated and its `register()` method receives the `DI\\ContainerBuilder`. Keep provider constructors simple because the current discovery path instantiates providers without constructor arguments.
 
 ### Validators
 
