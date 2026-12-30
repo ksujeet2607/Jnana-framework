@@ -333,20 +333,24 @@ class Request
         return $this->validator?->hasErrors() ?? false;
     }
 
-    private function makeInlineValidator(array $rules): BaseValidator
+    private function makeInlineValidator(array $rules, array $messages = []): BaseValidator
     {
-        return new class($rules) extends BaseValidator {
-            public function __construct(array $rules)
+        return new class($rules, $messages) extends BaseValidator {
+            public function __construct(array $rules, array $messages)
             {
                 $this->rules = $rules;
+                $this->messages = $messages;
             }
         };
     }
 
     public function validate(
         string|BaseValidator|array $validator,
-        bool $throw = false
+        bool|array $throw = false,
+        bool $throwOnFailure = false
     ): array {
+        $messages = is_array($throw) ? $throw : [];
+        $throw = is_array($throw) ? $throwOnFailure : $throw;
         $data = $this->all();
 
         // ----------------------------------
@@ -357,7 +361,7 @@ class Request
         }
 
         if (is_array($validator)) {
-            $validator = $this->makeInlineValidator($validator);
+            $validator = $this->makeInlineValidator($validator, $messages);
         }
 
         if (!$validator instanceof BaseValidator) {
