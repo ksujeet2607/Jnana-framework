@@ -436,7 +436,7 @@ HTML);
             } else {
                 $errorResponse
                     ->addHeader('Content-Type', 'text/html; charset=utf-8')
-                    ->setBody(ErrorRenderer::render(500, '', null, $correlationId));
+                    ->setBody(ErrorRenderer::render($e->getCode() ?? 500, '', null, $correlationId));
             }
 
             $errorResponse->send();
