@@ -45,7 +45,8 @@ if (!function_exists('normalizeDate')) {
             return $date;
         }
 
-        $inputFormat = defaultDateFormat();
+        // An application may define defaultDateFormat(); DATE_FORMAT in .env works too.
+        $inputFormat = function_exists('defaultDateFormat') ? defaultDateFormat() : (getenv('DATE_FORMAT') ?: 'd-m-Y');
 
         $dateTime = \DateTime::createFromFormat(
             $inputFormat,

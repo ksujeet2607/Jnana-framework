@@ -2,7 +2,7 @@
 
 namespace Jnana\Command;
 
-use Doctrine\Instantiator\Exception\InvalidArgumentException;
+use InvalidArgumentException;
 use Jnana\Events\EventInterface;
 
 class CommandBus

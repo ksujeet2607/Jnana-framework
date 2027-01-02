@@ -34,6 +34,7 @@ class Response
     private bool $isFileStreaming = false;
     private ?string $filePath = null;
     private ?string $customFileName = null;
+    private ?string $fileMimeType = null;
 
     /* ---------------------------------------------------------
      | Core setters / getters
@@ -63,6 +64,25 @@ class Response
     {
         $this->headers[$key] = $value;
         return $this;
+    }
+
+    /**
+     * Add a header unless the response already has it, whatever its letter case
+     */
+    public function addDefaultHeader(string $key, string $value): self
+    {
+        return $this->hasHeader($key) ? $this : $this->addHeader($key, $value);
+    }
+
+    public function hasHeader(string $key): bool
+    {
+        foreach (array_keys($this->headers) as $name) {
+            if (strcasecmp((string) $name, $key) === 0) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -114,8 +134,9 @@ class Response
      */
     public function json(array|object $data, int $statusCode = 200): self
     {
-        $this->addHeader('Content-Type', 'application/json');
-        return $this->setBody($data, $statusCode);
+        $this->setStatusCode($statusCode);
+        $this->addHeader('Content-Type', 'application/json; charset=UTF-8');
+        return $this->setBody($data);
     }
 
     /**
@@ -169,6 +190,10 @@ class Response
             $message = $message->getMessage();
         }
 
+        if ($message === []) {
+            return $this;
+        }
+
         if (is_array($message)) {
             /**
              * Encode validation error array as JSON string.
@@ -202,7 +227,7 @@ class Response
         $this->isFileStreaming = true;
         $this->filePath = $filePath;
         $this->customFileName = $customFileName;
-        $this->headers['__mime_type'] = $mimeType;
+        $this->fileMimeType = $mimeType;
 
         return $this;
     }
@@ -276,6 +301,11 @@ class Response
 
         http_response_code($this->statusCode);
 
+        if (is_array($this->body) || (is_object($this->body) && !$this->body instanceof \Stringable)) {
+            // Otherwise browsers would read the data as a web page.
+            $this->addDefaultHeader('Content-Type', 'application/json; charset=UTF-8');
+        }
+
         foreach ($this->headers as $key => $value) {
             header("{$key}: {$value}");
         }
@@ -284,7 +314,7 @@ class Response
             return;
         }
 
-        if (is_array($this->body) || is_object($this->body)) {
+        if (is_array($this->body) || (is_object($this->body) && !$this->body instanceof \Stringable)) {
             echo json_encode($this->body, JSON_THROW_ON_ERROR);
             return;
         }
@@ -306,20 +336,26 @@ class Response
         }
 
         $fileName = $this->customFileName ?: basename($this->filePath);
-        $mimeType = $this->headers['__mime_type']
-            ?? mime_content_type($this->filePath)
-            ?? 'application/octet-stream';
+        $mimeType = $this->fileMimeType ?: (mime_content_type($this->filePath) ?: 'application/octet-stream');
 
-        unset($this->headers['__mime_type']);
+        // Older browsers read the plain name, newer ones the encoded name.
+        $fileName = preg_replace('/[\x00-\x1F\x7F]+/', '', basename(str_replace('\\', '/', $fileName))) ?: 'download';
+        $plainName = preg_replace('/[^\x20-\x7E]|["\\\\%]/', '_', $fileName);
 
-        http_response_code(200);
+        $this->addDefaultHeader('Content-Description', 'File Transfer');
+        $this->addDefaultHeader('Content-Type', $mimeType);
+        $this->addDefaultHeader('Content-Disposition', 'attachment; filename="' . $plainName . '"; filename*=UTF-8\'\'' . rawurlencode($fileName));
+        $this->addDefaultHeader('Cache-Control', 'no-cache, must-revalidate');
+        $this->addDefaultHeader('Pragma', 'public');
 
-        header('Content-Description: File Transfer');
-        header('Content-Type: ' . $mimeType);
-        header('Content-Disposition: attachment; filename="' . $fileName . '"');
+        http_response_code($this->statusCode);
+
+        foreach ($this->headers as $key => $value) {
+            if (strcasecmp((string) $key, 'Content-Length') !== 0) {
+                header("{$key}: {$value}");
+            }
+        }
         header('Content-Length: ' . filesize($this->filePath));
-        header('Cache-Control: no-cache, must-revalidate');
-        header('Pragma: public');
 
         if (ob_get_level()) {
             ob_end_clean();

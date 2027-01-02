@@ -4,8 +4,6 @@ namespace Core;
 
 use FastRoute\Dispatcher;
 use FastRoute\RouteCollector;
-use JetBrains\PhpStorm\NoReturn;
-use Jnana\Exceptions\HttpException;
 use Jnana\Exceptions\MethodNotAllowedException;
 use Jnana\Exceptions\RouteNotFoundException;
 use Jnana\Middleware\Middleware;
@@ -21,7 +19,6 @@ class Router
     private array $controllerClasses = [];
 
     private Dispatcher $dispatcher;
-    private Request $request;
 
     public function __construct(
         private LoggerInterface $logger,

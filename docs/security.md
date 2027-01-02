@@ -60,7 +60,7 @@ CSRF_TOKEN_LIFETIME=7200
 
 The idle and absolute timeouts are disabled when set to `0` (the compatibility default). Enable them according to the application's authentication and user experience requirements. Set `SESSION_COOKIE_SECURE=1` in production HTTPS deployments. Do not use `SameSite=None` without HTTPS.
 
-Regenerate the session ID after successful authentication and privilege changes using `app(\\Jnana\\Session\\SessionManager::class)->regenerate()`. Destroy the session on logout. Do not trust forwarded IP headers unless the application is behind a correctly configured trusted proxy.
+Regenerate the session ID after successful authentication and privilege changes using `app(\\Jnana\\Session\\SessionManager::class)->regenerate()`. Destroy the session on logout. `X-Forwarded-For` is used only when the request comes from an address in `TRUSTED_PROXIES`.
 
 ## CSRF exclusions
 

@@ -33,7 +33,7 @@ class SecurityService
         $this->post = $post ?? $_POST;
         $this->server = $server ?? $_SERVER;
 
-        if ($session) {
+        if ($session !== null) {
             $this->session = $session;
         } elseif (isset($_SESSION)) {
             $this->session = &$_SESSION;
@@ -146,7 +146,7 @@ class SecurityService
      */
     public function unsetToken(): void
     {
-        unset($this->session[$this->sessionTokenLabel]);
+        unset($this->session[$this->sessionTokenLabel], $this->session[$this->sessionTokenTimeLabel]);
     }
 
     /**

@@ -10,8 +10,9 @@ final class TemplateCache
     ) {
         $this->path = rtrim($this->path, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR;
 
-        if (!is_dir($this->path)) {
-            mkdir($this->path, 0777, true);
+        // Another request may create the directory at the same moment.
+        if (!is_dir($this->path) && !@mkdir($this->path, 0777, true) && !is_dir($this->path)) {
+            throw new \RuntimeException("Cache path could not be created: {$this->path}");
         }
     }
 
@@ -26,41 +27,86 @@ final class TemplateCache
 
         $cacheFile = $this->path . md5($view) . '.php';
 
-        if (!$this->enabled || !$this->isFresh($cacheFile, $view)) {
-            [$code, $deps] = $compiler();
+        if ($this->enabled && $this->isFresh($cacheFile, $view)) {
+            return $cacheFile;
+        }
 
-            file_put_contents(
-                $cacheFile,
-                "<?php\n/* compiled */\n?>" . $code,
-                LOCK_EX
-            );
+        [$code, $deps] = $compiler();
 
-            file_put_contents(
-                $cacheFile . '.deps',
-                serialize($deps)
-            );
+        // Dependencies go first, so a new template is never used with an old list.
+        $this->publish($cacheFile . '.deps', serialize(array_values($deps)));
 
-            if (function_exists('opcache_invalidate')) {
-                opcache_invalidate($cacheFile, true);
+        return $this->publish($cacheFile, "<?php\n/* compiled */\n?>" . $code);
+    }
+
+    /**
+     * Other requests may be including this file right now, so it is never emptied or
+     * written in place: it is left alone when nothing changed, and replaced whole otherwise.
+     *
+     * @return string The file that holds the contents
+     */
+    private function publish(string $file, string $contents): string
+    {
+        if ($this->holds($file, $contents)) {
+            // Marks the file as checked; its sources may be newer although the result is the same.
+            if ($this->enabled) {
+                @touch($file);
+                clearstatcache(true, $file);
+            }
+            return $file;
+        }
+
+        $temporary = $file . '.' . bin2hex(random_bytes(8)) . '.tmp';
+
+        if (@file_put_contents($temporary, $contents) !== strlen($contents)) {
+            @unlink($temporary);
+            throw new \RuntimeException("Template cache could not be written: {$file}");
+        }
+
+        // Windows refuses to replace a file while another process has it open.
+        for ($attempt = 0; $attempt < 20; $attempt++) {
+            if (@rename($temporary, $file)) {
+                clearstatcache(true, $file);
+                if (str_ends_with($file, '.php') && function_exists('opcache_invalidate')) {
+                    @opcache_invalidate($file, true);
+                }
+                return $file;
+            }
+            usleep(random_int(1000, 5000));
+            if ($this->holds($file, $contents)) {
+                @unlink($temporary);
+                return $file;
             }
         }
 
-        return $cacheFile;
+        // Still in use: this request reads its own copy, and a later one replaces the shared file.
+        register_shutdown_function(static function () use ($temporary): void {
+            @unlink($temporary);
+        });
+
+        return $temporary;
+    }
+
+    private function holds(string $file, string $contents): bool
+    {
+        return is_file($file) && @file_get_contents($file) === $contents;
     }
 
     private function isFresh(string $cacheFile, string $view): bool
     {
-        if (!file_exists($cacheFile)) return false;
-
         $depsFile = $cacheFile . '.deps';
-        if (!file_exists($depsFile)) return false;
+        if (!is_file($cacheFile) || !is_file($depsFile)) return false;
 
-        $deps = unserialize(file_get_contents($depsFile));
+        $deps = @unserialize((string) @file_get_contents($depsFile), ['allowed_classes' => false]);
+        if (!is_array($deps)) return false;
 
-        foreach ($deps as $dep) {
-            if (filemtime(base_path($dep)) > filemtime($cacheFile)) {
-                return false;
-            }
+        $compiledAt = @filemtime($cacheFile);
+
+        // The view itself, then its layout and components.
+        foreach ([$view, ...array_map('base_path', $deps)] as $source) {
+            $changedAt = is_file($source) ? filemtime($source) : false;
+            // Equal times count as changed: the edit may have come later in the same second.
+            if ($compiledAt === false || $changedAt === false || $changedAt >= $compiledAt) return false;
         }
 
         return true;

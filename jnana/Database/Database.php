@@ -1,4 +1,5 @@
 <?php
+
 namespace Jnana\Database;
 
 use Doctrine\DBAL\Connection;
@@ -6,16 +7,13 @@ use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Query\QueryBuilder;
 use PDO;
 
+/** One database connection. It opens when the first query runs. */
 class Database implements DatabaseInterface
 {
     private Connection $conn;
-    private PDO $pdo;
 
     /**
-     * Database constructor.
-     * Initializes the connection with the provided configuration.
-     *
-     * @param array $config
+     * @param array $config Doctrine DBAL connection settings
      * @throws \Doctrine\DBAL\Exception
      */
     public function __construct(array $config)
@@ -24,54 +22,44 @@ class Database implements DatabaseInterface
     }
 
     /**
-     * Establishes a database connection.
+     * Uses other settings from now on.
      *
-     * @param array $config
      * @throws \Doctrine\DBAL\Exception
      */
     public function connect(array $config): void
     {
-        $this->conn = DriverManager::getConnection($config);
-        $this->pdo = $this->connectPdo($config);
-    }
-
-    private function connectPdo(array $config): PDO
-    {
-        $dsn = "mysql:host={$config['host']};dbname={$config['dbname']};charset=utf8mb4";
-        $username = $config['user'];
-        $password = $config['password'];
-
-        try {
-            return new PDO($dsn, $username, $password, [
-                PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-                PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-            ]);
-        } catch (PDOException $e) {
-            echo "Connection failed: " . $e->getMessage() . "\n";
-            exit(1);
+        if (isset($this->conn)) {
+            $this->conn->close();
         }
+
+        $this->conn = DriverManager::getConnection($config);
     }
 
-    /**
-     * Returns the database connection.
-     *
-     * @return \Doctrine\DBAL\Connection
-     */
     public function getConnection(): Connection
     {
         return $this->conn;
     }
 
-    /**
-     * @return PDO
-     */
+    /** The PDO object of the same connection, so both share transactions. */
     public function getPdo(): PDO
     {
-        return $this->pdo;
+        $pdo = $this->conn->getNativeConnection();
+        if (!$pdo instanceof PDO) {
+            throw new \LogicException('This connection does not use PDO. Use getConnection(), or a driver that starts with "pdo_".');
+        }
+
+        $pdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+
+        return $pdo;
     }
 
     public function createQueryBuilder(): QueryBuilder
     {
         return $this->conn->createQueryBuilder();
+    }
+
+    public function close(): void
+    {
+        $this->conn->close();
     }
 }

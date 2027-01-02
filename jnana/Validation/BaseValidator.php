@@ -34,7 +34,7 @@ abstract class BaseValidator
 
                 $isEmpty = ($value === null || $value === '');
                 if ($isNullable && $isEmpty) {
-                    continue 2; // skip all remaining rules for this field
+                    continue; // skip the rules for this value, not for the other rows
                 }
 
                 foreach ($rulesArray as $rule) {
@@ -74,6 +74,12 @@ abstract class BaseValidator
                         }
                         continue;
                     }
+                    if ((is_array($value) || (is_object($value) && !$value instanceof \Stringable)) && !in_array($rule, ['array', 'required', 'nullable'], true)) {
+                        // Text was expected; "field[]=x" must give an error, not a crash.
+                        $this->addError($resolvedField, 'text');
+                        continue;
+                    }
+
                     if (str_starts_with($rule, 'regex:')) {
                         $pattern = substr($rule, 6);
                         if (!preg_match($pattern, (string)$value)) {
@@ -87,7 +93,7 @@ abstract class BaseValidator
                         if ($value === null || $value === '') {
                             continue;
                         }
-                        $min = (int)substr($rule, 4);
+                        $min = (float)substr($rule, 4);
                         if (is_numeric($value) && $value < $min) {
                             $this->addError($resolvedField, 'min', $min);
                         }
@@ -96,7 +102,7 @@ abstract class BaseValidator
                         if ($value === null || $value === '') {
                             continue;
                         }
-                        $max = (int)substr($rule, 4);
+                        $max = (float)substr($rule, 4);
                         if (is_numeric($value) && $value > $max) {
                             $this->addError($resolvedField, 'max', $max);
                         }
@@ -105,7 +111,7 @@ abstract class BaseValidator
 
                         $min = (int)substr($rule, 10); // strlen("minlength:")
 
-                        if (is_string($value) && mb_strlen($value) < $min) {
+                        if ($value !== null && $value !== '' && mb_strlen((string)$value) < $min) {
                             $this->addError($resolvedField, 'minlength', $min);
                         }
                     }
@@ -113,7 +119,7 @@ abstract class BaseValidator
 
                         $max = (int)substr($rule, 10); // strlen("maxlength:")
 
-                        if (is_string($value) && mb_strlen($value) > $max) {
+                        if ($value !== null && mb_strlen((string)$value) > $max) {
                             $this->addError($resolvedField, 'maxlength', $max);
                         }
                     }
@@ -139,7 +145,7 @@ abstract class BaseValidator
                             $this->addError($resolvedField, 'amount');
                         } else {
                             $value = $parsed; // allow chaining
-                            $this->data[$resolvedField] = $parsed;
+                            $this->setValue($resolvedField, $parsed);
                         }
                     }
                     elseif ($rule === 'array' && !is_array($value)) {
@@ -154,7 +160,7 @@ abstract class BaseValidator
                             $this->addError($resolvedField, 'date', $format);
                         }
                     }
-                    elseif ($rule === 'alphanum_dash' && !preg_match('/^[a-zA-Z0-9_-]*$/', (string)$value)) {
+                    elseif ($rule === 'alphanum_dash' && !preg_match('/^[a-zA-Z0-9_-]*$/D', (string)$value)) {
                         $this->addError($resolvedField, 'alphanum_dash');
                     }
                     elseif (preg_match('/^min_value:(\-?\d+(\.\d+)?)$/', $rule, $matches)) {
@@ -188,7 +194,8 @@ abstract class BaseValidator
                             continue;
                         }
                         $options = explode(',', $matches[1]);
-                        if (!in_array($value, $options, true)) {
+                        // Form values are text, JSON values may be numbers.
+                        if (!in_array((string)$value, $options, true)) {
                             $this->addError($resolvedField, 'in', implode(', ', $options));
                         }
                     }
@@ -197,7 +204,7 @@ abstract class BaseValidator
                             continue;
                         }
                         $options = explode(',', $matches[1]);
-                        if (in_array($value, $options, true)) {
+                        if (in_array((string)$value, $options, true)) {
                             $this->addError($resolvedField, 'not_in', implode(', ', $options));
                         }
                     }
@@ -227,8 +234,12 @@ abstract class BaseValidator
                 'amount' => ucfirst($field) . " must be a valid amount.",
                 'array' => ucfirst($field) . " must be an array.",
                 'date' => ucfirst($field) . " must be a valid date" . ($param ? " in format $param." : "."),
-                'min' => ucfirst($field) . " must be at least $param characters.",
-                'max' => ucfirst($field) . " must be at most $param characters.",
+                'min' => ucfirst($field) . " must be at least $param.",
+                'max' => ucfirst($field) . " must be at most $param.",
+                'minlength' => ucfirst($field) . " must have at least $param characters.",
+                'maxlength' => ucfirst($field) . " must have at most $param characters.",
+                'alphanum_dash' => ucfirst($field) . " may contain only letters, numbers, dashes and underscores.",
+                'text' => ucfirst($field) . " is invalid.",
                 'min_value' => ucfirst($field) . " must be at least $param.",
                 'max_value' => ucfirst($field) . " must be at most $param.",
                 'regex' => ucfirst($field) . " has invalid format.",
@@ -247,7 +258,8 @@ abstract class BaseValidator
     public function failed(string $error): void
     {
         with_old_input($this->data);
-        $this->sessionManager->error($error);
+        // Validators made with Request::validate([...]) are not built by the container.
+        ($this->sessionManager ?? app(SessionManager::class))->error($error);
     }
 
 
@@ -267,14 +279,35 @@ abstract class BaseValidator
         return (float)$cleaned;
     }
 
+    /** Writes a normalized value back to the place it came from, also inside lists. */
+    private function setValue(string $field, mixed $value): void
+    {
+        if (array_key_exists($field, $this->data) || !str_contains($field, '.')) {
+            $this->data[$field] = $value;
+            return;
+        }
+
+        $target = &$this->data;
+        foreach (explode('.', $field) as $segment) {
+            if (!is_array($target) || !array_key_exists($segment, $target)) {
+                return;
+            }
+            $target = &$target[$segment];
+        }
+        $target = $value;
+    }
+
     protected function resolveWildcardFields(string $field, array $data): array
     {
-        if (!str_contains($field, '*')) {
+        if (!str_contains($field, '*') && (!str_contains($field, '.') || array_key_exists($field, $data))) {
             return [$field => $data[$field] ?? null];
         }
 
         $segments = explode('.', $field);
-        return $this->expandSegments($segments, $data);
+        $found = $this->expandSegments($segments, $data);
+
+        // Without a wildcard there is always exactly one field, filled in or not.
+        return $found !== [] || str_contains($field, '*') ? $found : [$field => null];
     }
 
     protected function expandSegments(array $segments, $data, string $prefix = ''): array
@@ -299,7 +332,10 @@ abstract class BaseValidator
             }
         } else {
             if (!array_key_exists($segment, $data)) {
-                return [];
+                // A missing value is checked as empty, so "required" can find it. A missing list has no rows.
+                return in_array('*', $segments, true)
+                    ? []
+                    : [implode('.', array_filter([$prefix, $segment, ...$segments], static fn(string $part): bool => $part !== '')) => null];
             }
 
             $newPrefix = $prefix === '' ? $segment : "$prefix.$segment";
@@ -412,9 +448,9 @@ abstract class BaseValidator
 
     /* ---------------------E-MAIL VALIDATION AND SENETIZATION END ------------------------------------------------ */
 
-    protected function validateDate(string|null $date, string $format = 'm/d/Y'): bool
+    protected function validateDate(mixed $date, string $format = 'm/d/Y'): bool
     {
-        if (!$date) {
+        if (!is_string($date) || $date === '') {
             return false;
         }
 

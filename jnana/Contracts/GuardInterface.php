@@ -7,7 +7,7 @@ use Jnana\Http\Request;
 interface GuardInterface
 {
     /**
-     * Throw exception or return false to deny access
+     * Throw UnauthorizedException or ForbiddenException to deny access; returning means access is allowed.
      */
     public function authorize(Request $request): void;
 }

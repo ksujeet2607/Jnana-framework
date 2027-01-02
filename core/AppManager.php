@@ -9,6 +9,7 @@ use Jnana\Contracts\ControllerLifecycle;
 use Jnana\Exceptions\HttpException;
 use Jnana\Exceptions\CSRFTokenExpiredException;
 use Jnana\Exceptions\CSRFValidationException;
+use Jnana\Exceptions\TooManyRequestsException;
 use Jnana\Exceptions\UnauthorizedException;
 use Jnana\Http\RedirectResponse;
 use Jnana\Http\Request;
@@ -156,7 +157,6 @@ final class AppManager
         $response = new Response();
 
         $correlationId = (string) $request->getAttribute('correlation_id', bin2hex(random_bytes(16)));
-        $response->addHeader('X-Requested-Url', $uri);
         $response->addHeader('X-Correlation-ID', $correlationId);
 
         $this->logger->info('Request started', [
@@ -164,6 +164,9 @@ final class AppManager
             'uri'    => $uri,
             'correlation_id' => $correlationId,
         ]);
+
+        $continue = false;
+        $base = $response;
 
         try {
             $dispatcher = $this->container->get(MiddlewareDispatcher::class);
@@ -176,12 +179,22 @@ final class AppManager
                 $this->preControllerMiddlewares,
                 $request,
                 $response,
-                fn(Request $req, Response $res) => $res
+                function (Request $req, Response $res) use (&$continue): Response {
+                    $continue = true;
+                    return $res;
+                }
             );
 
-            if (!$response instanceof Response) {
-                throw new RuntimeException('PRE middleware must return Response');
+            // A middleware that did not call $next() has answered the request itself.
+            if (!$continue) {
+                $this->logger->info('Request answered by PRE middleware');
+                $response->addHeader('X-Correlation-ID', $correlationId);
+                $response->send();
+                return;
             }
+
+            // Headers set by PRE middleware belong to every answer, also to errors.
+            $base = $response;
 
             /* ---------------------------------------------------------
              * 2. Route resolution
@@ -222,7 +235,13 @@ final class AppManager
                     $controller->beforeAction($req);
                 }
 
-                return $controller->{$action}(...array_values($params));
+                $result = $controller->{$action}(...array_values($params));
+                if ($result instanceof Response) {
+                    return $result;
+                }
+
+                // Text and arrays are allowed too. Done here, so route middleware always gets a Response.
+                return (new Response())->setBody($result);
             };
 
             $controllerResponse = $dispatcher->dispatch(
@@ -237,15 +256,6 @@ final class AppManager
                     return $controllerCallable($req, $res);
                 }
             );
-
-            if (!$controllerResponse instanceof Response) {
-                $this->logger->warning(
-                    'Controller returned non-Response; coercing',
-                    ['returned' => get_debug_type($controllerResponse)]
-                );
-                $controllerResponse = (new Response())
-                    ->setBody($controllerResponse);
-            }
 
             /* ---------------------------------------------------------
              * Controller AFTER hook
@@ -279,6 +289,7 @@ final class AppManager
             /* ---------------------------------------------------------
              * 5. Send response (single exit point)
              * ------------------------------------------------------- */
+            $this->applyHeaders($response, $base);
             $response->addHeader('X-Correlation-ID', $correlationId);
             $this->logger->info('Sending response', [
                 'status' => $response->getStatusCode(),
@@ -340,23 +351,30 @@ final class AppManager
 HTML);
             }
 
-            $expiredResponse->send();
+            $this->applyHeaders($expiredResponse, $base)->send();
             return;
         }
         catch (CSRFValidationException $e) {
             $this->logger->warning('CSRF validation failed', ['method' => $method, 'uri' => $uri, 'correlation_id' => $correlationId]);
             try { $this->container->get(\Jnana\Security\SecurityAuditLogger::class)->record('csrf.rejected', ['reason' => 'invalid_token'], $request); } catch (Throwable) {}
 
-            (new Response())
+            $rejected = (new Response())
                 ->setStatusCode(403)
                 ->addHeader('X-Correlation-ID', $correlationId)
-                ->addHeader('Cache-Control', 'no-store, private')
-                ->addHeader('Content-Type', 'application/json')
-                ->setBody([
+                ->addHeader('Cache-Control', 'no-store, private');
+
+            if ($request->isApiRequest() || $request->isAjax()) {
+                $rejected->addHeader('Content-Type', 'application/json; charset=utf-8')->setBody([
                     'error' => 'csrf_validation_failed',
                     'message' => 'The request could not be verified. Reload the page and try again.',
-                ])
-                ->send();
+                ]);
+            } else {
+                $rejected->addHeader('Content-Type', 'text/html; charset=utf-8')->setBody(
+                    ErrorRenderer::render(403, 'The form could not be verified. Go back, reload the page and send it again.', $e, $correlationId)
+                );
+            }
+
+            $this->applyHeaders($rejected, $base)->send();
             return;
         }
         catch (HttpException $e) {
@@ -367,8 +385,12 @@ HTML);
                 'correlation_id' => $correlationId,
             ]);
 
+            if ($e instanceof TooManyRequestsException) {
+                $base->addHeader('Retry-After', (string) $e->getRetryAfter());
+            }
+
             if ($request->isApiRequest()) {
-                (new Response())
+                $this->applyHeaders(new Response(), $base)
                     ->setStatusCode($e->getStatusCode())
                     ->addHeader('X-Correlation-ID', $correlationId)
                     ->setBody([
@@ -381,14 +403,14 @@ HTML);
             }
 
             if ($e instanceof UnauthorizedException) {
-                (new RedirectResponse(getenv('DEFAULT_DOMAIN')))
+                $this->applyHeaders(new RedirectResponse((string) (getenv('DEFAULT_DOMAIN') ?: '/')), $base)
                     ->addHeader('X-Correlation-ID', $correlationId)
                     ->send();
                 return;
             }
 
             // 403, 404, others
-            (new Response())
+            $this->applyHeaders(new Response(), $base)
                 ->setStatusCode($e->getStatusCode())
                 ->setBody(
                     ErrorRenderer::render(
@@ -436,13 +458,23 @@ HTML);
             } else {
                 $errorResponse
                     ->addHeader('Content-Type', 'text/html; charset=utf-8')
-                    ->setBody(ErrorRenderer::render($e->getCode() ?? 500, '', null, $correlationId));
+                    ->setBody(ErrorRenderer::render(500, '', $e, $correlationId));
             }
 
-            $errorResponse->send();
+            $this->applyHeaders($errorResponse, $base)->send();
             return;
         }
 
+    }
+
+    /** Adds the headers of $base that the response does not set itself. */
+    private function applyHeaders(Response $response, Response $base): Response
+    {
+        foreach ($base->getHeaders() as $name => $value) {
+            $response->addDefaultHeader((string) $name, (string) $value);
+        }
+
+        return $response;
     }
 
 

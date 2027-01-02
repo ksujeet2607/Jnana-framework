@@ -1,17 +1,29 @@
-# Jnana Framework Documentation
+# Jnana Framework
 
-This documentation is for maintainers of `jnana/framework` and developers who need to understand or extend its internals.
+A small PHP framework: attribute routes, dependency injection, middleware, templates, validation, security and one or more databases through Doctrine.
 
-## Documentation map
+**Requirements:** PHP 8.2 or later, including PHP 8.5.
 
-- [Architecture](architecture.md) — package boundaries, request lifecycle, and design rules.
-- [Installation and application paths](installation-and-paths.md) — Composer installation and `ApplicationPaths`.
-- [Routing and middleware](routing-and-middleware.md) — attribute routes, route discovery, and middleware order.
-- [Configuration and dependency injection](configuration-and-di.md) — `ConfigManager`, definitions, providers, and validators.
-- [HTTP, controllers, and views](http-controllers-and-views.md) — request/response conventions and template rendering.
-- [Database and security](database-and-security.md) — Doctrine integration, auth strategies, guards, CSRF, and security boundaries.
-- [Maintenance and troubleshooting](maintenance-and-troubleshooting.md) — safe change process and common failures.
+```bash
+composer require jnana/framework
+```
 
-## Source of truth
+To start a new project, use the ready-made application: `composer create-project jnana/jnana my-app`.
 
-The implementation is the source of truth. This guide describes the code included with this package version. When a public API changes, update the relevant guide and examples in the same pull request.
+## Guides
+
+- **[User guide](docs/user-guide.md)** - start here: routes, controllers, pages, forms, databases and security, with examples.
+- [Multiple databases](docs/multiple-databases.md) - several connections in one application.
+- [Upgrade guide](UPGRADE.md) - moving from version 2 to 3.
+- [Changelog](CHANGELOG.md)
+
+## Reference
+
+- [Architecture](docs/architecture.md)
+- [Installation and application paths](docs/installation-and-paths.md)
+- [Routing and middleware](docs/routing-and-middleware.md)
+- [Configuration and dependency injection](docs/configuration-and-di.md)
+- [HTTP, controllers and views](docs/http-controllers-and-views.md)
+- [Database and security](docs/database-and-security.md)
+- [Security](docs/security.md), [authorization](docs/authorization.md), [login rate limit](docs/security-phase-2.md), [errors, audit log and uploads](docs/security-phase-4.md), [record access](docs/security-phase-5.md), [tenant data](docs/security-phase-6.md)
+- [Maintenance and troubleshooting](docs/maintenance-and-troubleshooting.md)

@@ -2,13 +2,15 @@
 
 namespace Core;
 
+use Jnana\Http\ClientIp;
+
 class MaintenanceManager
 {
     private array $config;
 
     public function __construct(ConfigManager $configManager)
     {
-        $this->config = $configManager->get('maintenance');
+        $this->config = (array) $configManager->get('maintenance', []);
     }
 
     public function isEnabled(): bool
@@ -34,19 +36,7 @@ class MaintenanceManager
 
     private function ipMatches(string $ip, string $allowed): bool
     {
-        // Exact match
-        if ($ip === $allowed) {
-            return true;
-        }
-
-        // CIDR support
-        if (strpos($allowed, '/') !== false) {
-            [$subnet, $mask] = explode('/', $allowed);
-            return (ip2long($ip) & ~((1 << (32 - $mask)) - 1))
-                === ip2long($subnet);
-        }
-
-        return false;
+        return $ip === $allowed || ClientIp::matches($ip, $allowed);
     }
 
     public function isRouteBypassed(string $uri): bool

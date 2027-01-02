@@ -8,7 +8,7 @@ In a new or existing PHP application, install the package through Composer:
 composer require jnana/framework
 ```
 
-The framework requires PHP `^8.1` and the dependencies listed in the package's `composer.json`. Check the exact dependency constraints there before upgrading PHP or Symfony/Doctrine packages.
+The framework requires PHP 8.2 or later (8.5 included) and the dependencies listed in the package's `composer.json`. Check the exact dependency constraints there before upgrading PHP or Symfony/Doctrine packages.
 
 ## Separate package and application roots
 

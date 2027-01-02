@@ -12,7 +12,7 @@ namespace App\Controllers;
 use Jnana\Routes\Get;
 use Jnana\Routes\Post;
 
-final class ReportController extends Foundation
+final class ReportController extends BaseController
 {
     #[Get('/reports')]
     public function index()
@@ -28,7 +28,7 @@ final class ReportController extends Foundation
 }
 ```
 
-`Get` registers a GET route and is repeatable; `Post` registers a POST route. `Route` is the base attribute and stores request method, path and optional middleware definitions.
+`Get` registers a GET route and is repeatable; `Post` registers a POST route and is repeatable too. `Route` is the base attribute and stores request method, path and optional middleware definitions.
 
 ## Route groups
 
@@ -81,7 +81,7 @@ Always return a `Jnana\\Http\\Response`. Do not assume a PSR-7 response; Jnana u
 
 Configure global middleware in `config/Config.php` using:
 
-- `pre_controller_middlewares`: run before route resolution/controller execution.
+- `pre_controller_middlewares`: run before route resolution/controller execution. One that returns a response without calling `$next()` ends the request; the controller does not run. Headers set here are sent with every answer, also with error pages.
 - `post_controller_middlewares`: run after the controller action and lifecycle hook.
 
 The default skeleton uses maintenance and CSRF middleware before the controller and clears old input after it. Middleware behavior and order should be reviewed when adding authentication, caching or request mutation.
@@ -96,5 +96,5 @@ The router passes matched route parameters to the controller action in the order
 - Confirm the namespace prefix maps to the correct directory in `ApplicationPaths`.
 - Confirm Composer's PSR-4 mapping and PHP namespace match the file path.
 - Check spelling/case of attribute paths and HTTP methods.
-- Confirm the controller extends the application's `Foundation` and that dependencies can be resolved.
+- Confirm the controller extends the application's base controller and that dependencies can be resolved.
 - Inspect application logs for route registration or middleware exceptions.

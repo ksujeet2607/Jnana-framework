@@ -3,7 +3,6 @@
 namespace Core\CLI\Commands;
 
 use Core\ApplicationPaths;
-use Jnana\Utilities\Utility;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
@@ -11,7 +10,6 @@ use Symfony\Component\Console\Output\OutputInterface;
 
 class GenerateMiddlewareCommand extends Command
 {
-    use Utility;
     protected function configure(): void
     {
         $this
@@ -23,11 +21,15 @@ class GenerateMiddlewareCommand extends Command
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
         $name = $input->getArgument('name');
-        $middlewareName = ucfirst($name) . 'Middleware';
+        $middlewareName = preg_replace('/Middleware$/i', '', ucfirst($name)) . 'Middleware';
+        if (preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/D', $middlewareName) !== 1) {
+            $output->writeln('<error>Use letters, numbers and underscores only, for example CheckAge.</error>');
+            return Command::FAILURE;
+        }
         $middlewarePath = ApplicationPaths::instance()->app('app/Middlewares/' . $middlewareName . '.php');
 
         if (file_exists($middlewarePath)) {
-            $output->writeln("<error>Controller '$middlewareName' already exists.</error>");
+            $output->writeln("<error>Middleware '$middlewareName' already exists.</error>");
             return Command::FAILURE;
         }
 
@@ -51,7 +53,6 @@ class GenerateMiddlewareCommand extends Command
 
     private function getMiddlewareTemplate(string $middlewareName): string
     {
-        $routeGroup = $this->toResourceName($middlewareName);
         return <<<PHP
 <?php
 
@@ -59,10 +60,9 @@ namespace App\Middlewares;
 
 use Jnana\Http\Request;
 use Jnana\Http\Response;
-use Jnana\Middleware\Middleware;
 use Jnana\Middleware\MiddlewareInterface;
 
-class {$middlewareName} extends Middleware implements MiddlewareInterface
+final class {$middlewareName} implements MiddlewareInterface
 {
 
     /**

@@ -1,19 +1,22 @@
-# Jnana Framework Documentation
+# Jnana Framework documentation
 
-This documentation is for maintainers of `jnana/framework` and developers who need to understand or extend its internals.
+- **[User guide](user-guide.md)** - for building an application.
+- [Multiple databases](multiple-databases.md)
+- [Upgrade guide](../UPGRADE.md) and [changelog](../CHANGELOG.md)
 
-## Documentation map
+## Reference
 
-- [Architecture](docs/architecture.md) — package boundaries, request lifecycle, and design rules.
-- [Installation and application paths](docs/installation-and-paths.md) — Composer installation and `ApplicationPaths`.
-- [Routing and middleware](docs/routing-and-middleware.md) — attribute routes, route discovery, and middleware order.
-- [Configuration and dependency injection](docs/configuration-and-di.md) — `ConfigManager`, definitions, providers, and validators.
-- [HTTP, controllers, and views](docs/http-controllers-and-views.md) — request/response conventions and template rendering.
-- [Database and security](docs/database-and-security.md) — Doctrine integration, auth strategies, guards, CSRF, and security boundaries.
-- [Maintenance and troubleshooting](docs/maintenance-and-troubleshooting.md) — safe change process and common failures.
+- [Architecture](architecture.md) - package boundaries and the life of a request.
+- [Installation and application paths](installation-and-paths.md)
+- [Routing and middleware](routing-and-middleware.md)
+- [Configuration and dependency injection](configuration-and-di.md)
+- [HTTP, controllers and views](http-controllers-and-views.md)
+- [Database and security](database-and-security.md)
+- [Security](security.md), [authorization](authorization.md)
+- [Login rate limit](security-phase-2.md)
+- [Errors, audit log and uploads](security-phase-4.md)
+- [Record access](security-phase-5.md)
+- [Tenant data](security-phase-6.md)
+- [Maintenance and troubleshooting](maintenance-and-troubleshooting.md)
 
-## Source of truth
-
-The implementation is the source of truth. This guide describes the code included with this package version. When a public API changes, update the relevant guide and examples in the same pull request.
-
-- [Security Phase 6 — Database-Level Access Enforcement](security-phase-6.md)
+The code is the source of truth. When a public API changes, update its guide and the changelog in the same change.

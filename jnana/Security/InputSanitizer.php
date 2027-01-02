@@ -2,7 +2,7 @@
 
 namespace Jnana\Security;
 
-use http\Exception\InvalidArgumentException;
+use InvalidArgumentException;
 
 class InputSanitizer
 {
@@ -13,12 +13,15 @@ class InputSanitizer
 
     public static function sanitizeArray(array $input): array
     {
-        return array_map([self::class, 'sanitizeString'], $input);
+        return array_map(
+            static fn(mixed $value): mixed => is_array($value) ? self::sanitizeArray($value) : (is_string($value) ? self::sanitizeString($value) : $value),
+            $input
+        );
     }
 
     public static function validateInt($input): int
     {
-        if(!filter_var($input, FILTER_VALIDATE_INT)) {
+        if (filter_var($input, FILTER_VALIDATE_INT) === false) {
             throw new InvalidArgumentException("Invalid integer input.");
         }
         return (int) $input;

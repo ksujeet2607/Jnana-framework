@@ -56,7 +56,7 @@ The framework base controller uses PHP-DI's `#[Inject]` for common dependencies 
 
 ## Caching
 
-The container registers Symfony's filesystem cache adapter through `CacheInterface`. Template caching has its own framework classes and application storage conventions. Ensure the configured cache directories are writable by the PHP process and clear generated cache after changing compiler behavior.
+The container registers one file cache in `storage/framework/temp/app-cache` for `Psr\Cache\CacheItemPoolInterface`, `Psr\SimpleCache\CacheInterface` and `Symfony\Contracts\Cache\CacheInterface`. Bind your own in `config/Dependencies.php` to use another store. Template caching has its own framework classes and application storage conventions. Ensure the configured cache directories are writable by the PHP process and clear generated cache after changing compiler behavior.
 
 ## Failure modes
 

@@ -20,7 +20,11 @@ class CacheServeMiddleware implements MiddlewareInterface
 
     public function process(Request $request, Response $response, callable $next): Response
     {
-        $cacheKey = $this->generateCacheKey($request);
+        if (!PageCache::mayUse($request)) {
+            return $next($request, $response);
+        }
+
+        $cacheKey = PageCache::key($request);
         $cachedResponse = $this->cache->getItem($cacheKey);
 
         if ($cachedResponse->isHit()) {
@@ -32,11 +36,6 @@ class CacheServeMiddleware implements MiddlewareInterface
 
         // Proceed to the next middleware/controller if cache miss
         return $next($request, $response);
-    }
-
-    private function generateCacheKey(Request $request): string
-    {
-        return md5($request->getMethod() . $request->getFullUri());
     }
 
     private function rebuildResponseFromCache(Response $response, array $cachedData): Response

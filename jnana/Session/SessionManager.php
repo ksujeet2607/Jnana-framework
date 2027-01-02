@@ -6,8 +6,6 @@ class SessionManager
 {
 
     const FLASH_KEY = '_flash_messages';
-    const DB_NAME_KEY = 'defaultFy';
-    const DB_NAME = 'currentDbName';
 
     /**
      * Start the session if not already started.

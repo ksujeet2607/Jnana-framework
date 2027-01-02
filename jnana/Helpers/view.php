@@ -1,8 +1,8 @@
 <?php
 if (! function_exists('view')) {
-    function view(string $template, array $data = []):void
+    function view(string $template, array $data = []): \Jnana\Http\Response
     {
-        \Jnana\Utilities\View::render($template, $data);
+        return \Jnana\Facades\View::render($template, $data);
     }
 }
 
@@ -44,6 +44,6 @@ if (!function_exists('has_old')) {
 if (!function_exists('esc')) {
     function esc($string)
     {
-        return htmlspecialchars($string, ENT_QUOTES, 'UTF-8');
+        return htmlspecialchars((string) $string, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
     }
 }

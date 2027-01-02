@@ -6,6 +6,11 @@ if (!function_exists('unlink_file')) {
         $clean = ltrim($filePath, '/');
         $clean = preg_replace('#^public/#', '', $clean);
 
+        // Never outside the application.
+        if ($clean === '' || in_array('..', preg_split('#[/\\\\]#', $clean), true)) {
+            return;
+        }
+
         // Split into filename + extension
         $ext = pathinfo($clean, PATHINFO_EXTENSION);
         $name = pathinfo($clean, PATHINFO_FILENAME);
@@ -26,7 +31,7 @@ if (!function_exists('unlink_file')) {
             ];
 
             foreach ($pathsToCheck as $absolutePath) {
-                if (file_exists($absolutePath)) {
+                if (is_file($absolutePath)) {
                     unlink($absolutePath);
                 }
             }
@@ -105,8 +110,8 @@ if (!function_exists('get_file_thumbnail')) {
 
             // maintain aspect ratio
             $ratio = min($width / $origWidth, $height / $origHeight);
-            $newWidth  = (int)($origWidth * $ratio);
-            $newHeight = (int)($origHeight * $ratio);
+            $newWidth  = max(1, (int)($origWidth * $ratio));
+            $newHeight = max(1, (int)($origHeight * $ratio));
 
             $thumbImg = imagecreatetruecolor($newWidth, $newHeight);
 
@@ -148,8 +153,6 @@ if (!function_exists('get_file_thumbnail')) {
                     break;
             }
 
-            imagedestroy($srcImg);
-            imagedestroy($thumbImg);
 
             return url(end($pathComponents));
         }

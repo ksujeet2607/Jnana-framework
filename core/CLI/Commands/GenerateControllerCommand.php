@@ -13,11 +13,10 @@ class GenerateControllerCommand extends Command
 {
     use Utility;
 
-    protected static $defaultName = 'make:controller';
-
     protected function configure(): void
     {
         $this
+            ->setName('make:controller')
             ->setDescription('Generates a boilerplate controller.')
             ->addArgument('name', InputArgument::REQUIRED, 'The name of the controller');
     }
@@ -26,6 +25,10 @@ class GenerateControllerCommand extends Command
     {
         $name = $input->getArgument('name');
         $controllerName = preg_replace('/Controller$/i', '', ucfirst($name)) . 'Controller';
+        if (preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/D', $controllerName) !== 1) {
+            $output->writeln('<error>Use letters, numbers and underscores only, for example Report.</error>');
+            return Command::FAILURE;
+        }
         $controllerPath = ApplicationPaths::instance()->app('app/Controllers/' . $controllerName . '.php');
 
         if (file_exists($controllerPath)) {
@@ -59,6 +62,7 @@ class GenerateControllerCommand extends Command
 
 namespace App\Controllers;
 
+use Jnana\Http\Response;
 use Jnana\Routes\Get;
 use Jnana\Routes\RouteGroup;
 
@@ -66,7 +70,7 @@ use Jnana\Routes\RouteGroup;
 final class $controllerName extends BaseController
 {
     #[Get('')]
-    public function index()
+    public function index(): Response
     {
         return \$this->response->setBody('Welcome to $controllerName!');
     }

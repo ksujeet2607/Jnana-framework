@@ -53,8 +53,17 @@ Confirm the view exists under `public/views` and pass the template name in the f
 
 Ensure `storage/framework/logs` and `storage/framework/temp/cache` exist and are writable by the PHP process. Avoid broad world-writable permissions in production; assign correct owner/group permissions.
 
+### Blank pages, or `CSRF` failures on fresh pages, under concurrent traffic
+
+Versions up to 2.0.7 rewrote the compiled template in place on every request when `CACHING` was off, so another request could include it while it was empty. Compiled templates are now left alone when nothing changed and replaced as a whole otherwise. Update the package; no application change is needed.
+
+### Template caching
+
+Set `CACHING=true` in the application's `.env` to skip compiling when the view, its layout and its components are unchanged. Edits are picked up automatically. With caching off, views are compiled on every request, which is safe but slower. Files ending in `.tmp` in `storage/framework/temp/cache` are left over from interrupted requests and can be deleted.
+
 ## Release process
 
+- Update `CHANGELOG.md`, and `UPGRADE.md` when applications must change something.
 - Update package version/tag rather than attempting to mutate an already published immutable version.
 - Review `composer.json` constraints and changelog/release notes.
 - Run static checks and a clean-install integration test.

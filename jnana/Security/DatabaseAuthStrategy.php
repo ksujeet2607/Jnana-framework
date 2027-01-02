@@ -66,6 +66,8 @@ class DatabaseAuthStrategy implements AuthStrategyInterface
         $user = $qb->executeQuery()->fetchAssociative();
 
         if (!$user) {
+            // Takes as long as a wrong password, so the time does not tell which accounts exist.
+            PasswordHasher::hash($password);
             $this->lastError = 'user_not_found';
             return false;
         }
@@ -86,9 +88,9 @@ class DatabaseAuthStrategy implements AuthStrategyInterface
             }
 
             $this->db->getConnection()->createQueryBuilder()
-                ->update($table, 'u')
-                ->set("u.{$passwordField}", ':new_hash')
-                ->where("u.{$idField} = :user_id")
+                ->update($table)
+                ->set($passwordField, ':new_hash')
+                ->where("{$idField} = :user_id")
                 ->setParameter('new_hash', PasswordHasher::hash($password))
                 ->setParameter('user_id', $user[$idField])
                 ->executeStatement();
@@ -97,7 +99,11 @@ class DatabaseAuthStrategy implements AuthStrategyInterface
 
 
         // Fetch roles
+        $user['id'] ??= $user[(string) $this->configManager->get('Auth.idField', 'id')] ?? null;
         $user['roles'] = $this->getUserRoles((int)$user['id']);
+
+        // The user is kept in the session; the password hash has no business there.
+        unset($user[$passwordField]);
 
         // Set current user
         $this->setCurrentUser($user);

@@ -4,7 +4,9 @@
 
 The framework exposes `Jnana\\Database\\DatabaseInterface` and implementations including `Database` and `NullDatabase`. The container selects a real database adapter when database configuration is present; otherwise the skeleton can use a null database so the welcome page works without a database connection.
 
-When a database is configured, Doctrine ORM's `EntityManagerInterface` is built with attribute metadata from the application's `app/Entities` directory. Proxy classes are written to `app/Proxies` under the `App\\Proxies` namespace. The directory must be writable. Database credentials belong in environment variables or an equivalent secret store.
+For several databases, see [Multiple databases](multiple-databases.md).
+
+When a database is configured, Doctrine ORM's `EntityManagerInterface` is built with attribute metadata from the application's `app/Entities` directory. On PHP 8.2 and 8.3, proxy classes are written to `app/Proxies`, which must be writable. PHP 8.4 and later do not need them. Database credentials belong in environment variables or an equivalent secret store.
 
 The null entity manager is a bootstrapping convenience, not a replacement for a real persistence layer. Database-dependent features must explicitly handle the absence of a configured database.
 

@@ -123,7 +123,7 @@ final class TemplateCompiler
 
                 $file = $m[1];
 
-                $this->dependencies[] = $file;
+                // Included when the page runs, so it is always current and not a dependency.
 
                 return "<?php include view_path('{$file}'); ?>";
             },

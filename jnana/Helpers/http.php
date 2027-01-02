@@ -23,7 +23,7 @@ if (!function_exists('redirect')) {
     {
         $r = response()->redirect($url);
         if ($status) {
-            return $r->withSuccess($messages);
+            return $r->withSuccess(implode(' ', array_filter($messages, 'is_scalar')));
         }
 
         return $r->withError($messages);

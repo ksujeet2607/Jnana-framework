@@ -27,11 +27,20 @@ final class TemplateRenderer
         return $this->evaluate($compiled, $context->data());
     }
 
-    private function evaluate(string $file, array $data): string
+    private function evaluate(string $__template, array $data): string
     {
         extract($data, EXTR_SKIP);
+        $__level = ob_get_level();
         ob_start();
-        include $file;
-        return ob_get_clean();
+        try {
+            include $__template;
+            return (string) ob_get_clean();
+        } catch (\Throwable $__error) {
+            // A page that failed halfway must not be shown above the error page.
+            while (ob_get_level() > $__level) {
+                ob_end_clean();
+            }
+            throw $__error;
+        }
     }
 }

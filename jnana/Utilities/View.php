@@ -42,7 +42,7 @@ class View
 
     public function share(array $data): void
     {
-        $this->$data = array_merge($this->$data, $data);
+        $this->data = array_merge($this->data, $data);
     }
 
     public function exists(string $view): bool

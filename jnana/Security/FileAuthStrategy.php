@@ -20,8 +20,14 @@ class FileAuthStrategy implements AuthStrategyInterface
 
         $users = json_decode(file_get_contents($this->filePath), true);
 
+        if (!is_array($users)) {
+            throw new \RuntimeException('User file is not valid JSON.');
+        }
+
         foreach ($users as $user) {
-            if ($user['username'] === $username && password_verify($password, $user['password'])) {
+            if (($user['username'] ?? null) === $username && password_verify($password, (string) ($user['password'] ?? ''))) {
+                // The user is kept in the session; the password hash has no business there.
+                unset($user['password']);
                 $this->currentUser = $user;
                 return true;
             }

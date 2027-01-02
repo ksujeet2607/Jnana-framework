@@ -16,7 +16,6 @@ final class SecurityHeadersMiddleware implements MiddlewareInterface
 
     public function process(Request $request, Response $response, callable $next): Response
     {
-        $result = $next($request, $response);
         $settings = $this->config->get('Security', []);
         $headers = $settings['headers'] ?? [];
 
@@ -27,15 +26,26 @@ final class SecurityHeadersMiddleware implements MiddlewareInterface
             'Permissions-Policy' => 'camera=(), microphone=(), geolocation=()',
         ];
 
-        foreach (array_merge($defaults, $headers) as $name => $value) {
+        $send = [];
+        foreach (array_merge($defaults, is_array($headers) ? $headers : []) as $name => $value) {
             if (is_string($name) && is_string($value) && $value !== '') {
-                $result->addHeader($name, $value);
+                $send[$name] = $value;
             }
         }
 
         if (filter_var($settings['hsts'] ?? false, FILTER_VALIDATE_BOOLEAN)
             && (!empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off')) {
-            $result->addHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+            $send['Strict-Transport-Security'] = 'max-age=31536000; includeSubDomains';
+        }
+
+        // Before $next() too, so an error page gets them as well.
+        foreach ($send as $name => $value) {
+            $response->addHeader($name, $value);
+        }
+
+        $result = $next($request, $response);
+        foreach ($send as $name => $value) {
+            $result->addDefaultHeader($name, $value);
         }
 
         return $result;

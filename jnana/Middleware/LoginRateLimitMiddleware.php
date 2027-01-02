@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Jnana\Middleware;
 
 use Core\ConfigManager;
+use Jnana\Exceptions\TooManyRequestsException;
 use Jnana\Http\Request;
 use Jnana\Http\Response;
 use Jnana\Security\RateLimiter;
@@ -64,7 +65,7 @@ final class LoginRateLimitMiddleware implements MiddlewareInterface
                     ]);
             }
 
-            throw new \RuntimeException('Too many login attempts. Please wait before trying again.');
+            throw new TooManyRequestsException('Too many login attempts. Please wait before trying again.', $retryAfter);
 
         }
 

@@ -4,7 +4,6 @@ namespace Jnana\Security;
 
 use Core\ConfigManager;
 use Jnana\Session\SessionManager;
-use function DI\value;
 
 class AuthManager
 {
@@ -15,7 +14,7 @@ class AuthManager
 
     // Error code → message mapping
     private array $errorMessages = [
-        'user_not_found'       => 'User account not found.',
+        'user_not_found'       => 'Incorrect username or password.', // Never tell which accounts exist.
         'account_inactive'     => 'Your account is inactive. Please contact admin.',
         'invalid_credentials'  => 'Incorrect username or password.',
         'authentication_failed'=> 'Login failed. Please try again.',
@@ -33,7 +32,7 @@ class AuthManager
         $this->configManager = $configManager;
 
         // Restore user from session if available
-        if ($sessionManager->has('user')) {
+        if (is_array($sessionManager->get('user'))) {
             $this->setUser($sessionManager->get('user'));
         }
     }

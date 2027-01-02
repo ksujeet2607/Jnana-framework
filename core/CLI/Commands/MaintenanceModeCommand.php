@@ -9,8 +9,6 @@ use Symfony\Component\Console\Output\OutputInterface;
 
 final class MaintenanceModeCommand extends Command
 {
-    protected static $defaultName = 'maintenance';
-
     private string $lockFile;
 
     public function __construct()
@@ -23,6 +21,7 @@ final class MaintenanceModeCommand extends Command
     protected function configure(): void
     {
         $this
+            ->setName('maintenance')
             ->setDescription('Enable or disable maintenance mode')
             ->addArgument(
                 'action',

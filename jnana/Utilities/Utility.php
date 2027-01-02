@@ -7,7 +7,6 @@
  */
 
 namespace Jnana\Utilities;
-use date;
 use Dompdf\Dompdf;
 use Dompdf\Options;
 
@@ -24,9 +23,9 @@ trait Utility {
      * @return string
      */
     public function obfuscate_mobile($mobile){
-        $mob = explode("-", $mobile);
-        $phone = $mob[1]!=''?$mob[1]:$mob[0];
-        $ccode = $mob[1]!=''?$mob[0]:'';
+        $mob = explode("-", (string)$mobile, 2);
+        $phone = ($mob[1] ?? '') !== '' ? $mob[1] : $mob[0];
+        $ccode = ($mob[1] ?? '') !== '' ? $mob[0] : '';
         return $ccode.str_replace(range(0, 9), "*", substr($phone, 0, -4)) . substr($phone, -4);
     }
 
@@ -268,20 +267,9 @@ trait Utility {
         return $response;
     }
 
+    /** X-Forwarded-For counts only from proxies in TRUSTED_PROXIES. */
     public function get_ip(){
-        if (!empty($_SERVER['HTTP_CLIENT_IP']))   //check ip from share internet
-        {
-            $ip=$_SERVER['HTTP_CLIENT_IP'];
-        }
-        elseif (!empty($_SERVER['HTTP_X_FORWARDED_FOR']))   //to check ip is pass from proxy
-        {
-            $ip=$_SERVER['HTTP_X_FORWARDED_FOR'];
-        }
-        else
-        {
-            $ip=$_SERVER['REMOTE_ADDR'];
-        }
-        return $ip;
+        return \Jnana\Http\ClientIp::resolve($_SERVER);
     }
 
 
@@ -333,10 +321,10 @@ trait Utility {
                         $(document).ready(function(){
                             Swal.fire({
                                 position: "top-end",
-                                icon: "'.$type.'",
-                                title: "'.$msg.'",
+                                icon: '.json_encode((string)$type, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT).',
+                                title: '.json_encode((string)$msg, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE).',
                                 showConfirmButton: false,
-                                timer: '.$timer.'
+                                timer: '.(int)$timer.'
                               });
                         });
                     </script>';
@@ -346,7 +334,7 @@ trait Utility {
      *
      */
     public function goback($step=-1): void{
-        echo "<script>window.history.go($step)</script>";
+        echo "<script>window.history.go(" . (int)$step . ")</script>";
         exit(0);
     }
 
@@ -364,7 +352,7 @@ trait Utility {
         $result = [];
         foreach ($array as $value){
             $arr = $value;
-            ksort($arr);
+            krsort($arr);
             $result[] = $arr;
         }
         return $result;
@@ -374,14 +362,15 @@ trait Utility {
         if(!$path){
             return false;
         }
-        if(str_contains(base_uri(), $path)){
-            $path = str_replace(base_uri(), '', $path);
+        $path = str_replace(base_uri(), '', $path);
+
+        // Never outside the public folder.
+        if(in_array('..', preg_split('#[/\\]#', $path), true)){
+            return false;
         }
-        if(str_contains("css/", $path)){
-            $path = str_replace("css/", '', $path);
-        }
-        $path = public_path($path);
-        if(file_exists($path)){
+
+        $path = public_path(preg_replace('#^/?public/#', '', $path));
+        if(is_file($path)){
             unlink($path);
             return true;
         }
@@ -398,11 +387,9 @@ trait Utility {
         curl_setopt($ch, CURLOPT_RETURNTRANSFER, true); // Don't output the response
         curl_setopt($ch, CURLOPT_TIMEOUT, 10); // Set timeout
         curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 5);
-        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false); // Skip SSL verification (use with caution)
 
         curl_exec($ch);
         $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE); // Get the HTTP response code
-        curl_close($ch);
 
         return $httpCode == 200;
     }
@@ -416,10 +403,14 @@ trait Utility {
     }
 
     public function amountToWords($number) {
-        $no = floor($number);
-        $point = round($number - $no, 2) * 100;
+        $no = (int) floor($number);
+        $point = (int) round(($number - $no) * 100);
+        if ($point === 100) {
+            $no++;
+            $point = 0;
+        }
         $hundred = null;
-        $digits_1 = strlen($no);
+        $digits_1 = strlen((string)(int)$no);
         $i = 0;
         $str = [];
         $words = [
@@ -435,21 +426,21 @@ trait Utility {
 
         while ($i < $digits_1) {
             $divider = ($i == 2) ? 10 : 100;
-            $number = floor($no % $divider);
-            $no = floor($no / $divider);
+            $number = $no % $divider;
+            $no = intdiv($no, $divider);
             $i += ($divider == 10) ? 1 : 2;
             if ($number) {
                 $plural = (($counter = count($str)) && $number > 9) ? '' : null;
                 $hundred = ($counter == 1 && $str[0]) ? ' and ' : null;
                 $str [] = ($number < 21) ? $words[$number] .
                     " " . $digits[$counter] . $plural . " " . $hundred :
-                    $words[floor($number / 10) * 10] . " " . $words[$number % 10] .
+                    $words[intdiv($number, 10) * 10] . " " . $words[$number % 10] .
                     " " . $digits[$counter] . $plural . " " . $hundred;
             } else $str[] = null;
         }
 
         $rupees = implode('', array_reverse($str));
-        $paise = ($point) ? "and " . $words[floor($point / 10)] . " " . $words[$point % 10] . " paise" : '';
+        $paise = $point ? 'and ' . ($point < 21 ? $words[$point] : trim($words[intdiv($point, 10) * 10] . ' ' . $words[$point % 10])) . ' paise' : '';
         return ($rupees ? $rupees . "rupees " : '') . $paise;
     }
 
@@ -508,7 +499,7 @@ trait Utility {
         $charactersLength = strlen($characters);
         $randomString = '';
         for ($i = 0; $i < $length; $i++) {
-            $randomString .= $characters[rand(0, $charactersLength - 1)];
+            $randomString .= $characters[random_int(0, $charactersLength - 1)];
         }
         return $randomString;
     }

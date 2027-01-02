@@ -7,6 +7,7 @@ use Doctrine\ORM\EntityManagerInterface;
 use Jnana\Contracts\Authenticatable;
 use Jnana\Contracts\AppContextInterface;
 use Jnana\Contracts\ControllerLifecycle;
+use Jnana\Database\ConnectionManager;
 use Jnana\Database\DatabaseInterface;
 use Jnana\Facades\View;
 use Jnana\Http\RedirectResponse;
@@ -33,7 +34,6 @@ abstract class Foundation implements ControllerLifecycle
      * -------------------------------------------------*/
     #[Inject] protected DatabaseInterface $database;
     #[Inject] protected ?EntityManagerInterface $em = null;
-    protected ?EntityManagerInterface $companyEm = null;
 
     /* -------------------------------------------------
      | Context / Domain
@@ -65,9 +65,16 @@ abstract class Foundation implements ControllerLifecycle
         return $response;
     }
 
-    protected function em()
+    /** The entity manager of the default connection, or of the one with this name in config/db.php. */
+    protected function em(?string $name = null): ?EntityManagerInterface
     {
-        return $this->em;
+        return $name === null ? $this->em : app(ConnectionManager::class)->entityManager($name);
+    }
+
+    /** The default database, or the one with this name in config/db.php. */
+    protected function database(?string $name = null): DatabaseInterface
+    {
+        return $name === null ? $this->database : app(ConnectionManager::class)->database($name);
     }
 
     protected function getCurrentUser(): ?Authenticatable
@@ -196,7 +203,7 @@ abstract class Foundation implements ControllerLifecycle
                         $label = ucwords($label);
 
                         // create a single string of messages for this field
-                        $parts[] = "<strong>{$label}:</strong> " . htmlentities(implode('<br>', $msgs));
+                        $parts[] = '<strong>' . htmlentities($label) . ':</strong> ' . implode('<br>', array_map(static fn(mixed $text): string => htmlentities((string)$text), $msgs));
                     }
 
                     if (!empty($parts)) {
@@ -205,7 +212,7 @@ abstract class Foundation implements ControllerLifecycle
                 } else {
                     // Not assoc: simple list of messages. dedupe and join
                     $flat = array_values(array_filter(array_unique($message), fn($v) => $v !== '' && $v !== null));
-                    $messageText = implode('<br>', array_map('htmlentities', $flat));
+                    $messageText = implode('<br>', array_map(static fn(mixed $text): string => htmlentities((string)$text), $flat));
                 }
             } elseif (is_string($message)) {
                 // simple string — use as-is (escape to be safe)

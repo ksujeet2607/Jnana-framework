@@ -17,7 +17,7 @@ public function login(): Response
 }
 ```
 
-The middleware uses `REMOTE_ADDR`; it does not trust `X-Forwarded-For`. It limits both requests from an IP and repeated attempts against the same identifier from that IP. It responds with HTTP `429`, a `Retry-After` header, and a JSON error payload. The default is five attempts per 900-second fixed window.
+The middleware uses `REMOTE_ADDR`; it does not trust `X-Forwarded-For`. It limits both requests from an IP and repeated attempts against the same identifier from that IP. It responds with HTTP `429` and a `Retry-After` header: an error page for browsers, JSON for API and AJAX requests. The default is five attempts per 900-second fixed window.
 
 Configure with `.env`:
 

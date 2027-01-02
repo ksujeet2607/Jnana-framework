@@ -4,91 +4,42 @@ namespace Jnana\Utilities;
 
 class Pagination
 {
-    public static function Generate(int $page = 1, int $total_pages = 10, string $href='/', int $visiblePages = 5): string
+    /** Links to "?page=N". The address may already have other values, such as a search. */
+    public static function Generate(int $page = 1, int $total_pages = 10, string $href = '/', int $visiblePages = 5): string
     {
-        // Generate refined pagination
-        $paginationHTML = '<nav>
-            <ul class="pagination">';
+        $separator = str_contains($href, '?') ? '&' : '?';
 
-        $paginationHTML .= '<li class="page-item ' . (($page <= 1) ? 'disabled' : '') . '">
-                            <a class="page-link" href="'.$href.'?page=1" data-page="1">First</a>
-                        </li>';
-        $paginationHTML .= '<li class="page-item ' . (($page <= 1) ? 'disabled' : '') . '">
-                            <a class="page-link" href="'.$href.'?page=' . ($page - 1) . '" data-page="' . ($page - 1) . '">Previous</a>
-                        </li>';
-
-        // Define pagination range
-        $startPage = max(1, $page - floor($visiblePages / 2));
-        $endPage = min($total_pages, $startPage + $visiblePages - 1);
-
-        if ($startPage > 1) {
-            $paginationHTML .= '<li class="page-item"><span class="page-link">...</span></li>';
-        }
-
-        for ($i = $startPage; $i <= $endPage; $i++) {
-            $paginationHTML .= '<li class="page-item ' . (($page == $i) ? 'active' : '') . '">
-                                <a class="page-link" href="'.$href.'?page=' . $i . '" data-page="' . $i . '">' . $i . '</a>
-                            </li>';
-        }
-
-        if ($endPage < $total_pages) {
-            $paginationHTML .= '<li class="page-item"><span class="page-link">...</span></li>';
-        }
-
-        $paginationHTML .= '<li class="page-item ' . (($page >= $total_pages) ? 'disabled' : '') . '">
-                            <a class="page-link" href="'.$href.'?page=' . ($page + 1) . '" data-page="' . ($page + 1) . '">Next</a>
-                        </li>';
-        $paginationHTML .= '<li class="page-item ' . (($page >= $total_pages) ? 'disabled' : '') . '">
-                            <a class="page-link" href="'.$href.'?page=' . $total_pages . '" data-page="' . $total_pages . '">Last</a>
-                        </li>';
-
-        $paginationHTML .= '</ul>
-            </nav>';
-
-        return $paginationHTML;
+        return self::build($page, $total_pages, $visiblePages, static fn(int $number): string => htmlspecialchars($href . $separator . 'page=' . $number, ENT_QUOTES, 'UTF-8'));
     }
+
+    /** Links without an address; read data-page in JavaScript. */
     public static function GenerateForAjax(int $page = 1, int $total_pages = 10, int $visiblePages = 5): string
     {
-        // Generate refined pagination
-        $paginationHTML = '<nav>
-            <ul class="pagination">';
-
-        $paginationHTML .= '<li class="page-item ' . (($page <= 1) ? 'disabled' : '') . '">
-                            <a class="page-link" href="#" data-page="1">First</a>
-                        </li>';
-        $paginationHTML .= '<li class="page-item ' . (($page <= 1) ? 'disabled' : '') . '">
-                            <a class="page-link" href="#" data-page="' . ($page - 1) . '">Previous</a>
-                        </li>';
-
-        // Define pagination range
-        $startPage = max(1, $page - floor($visiblePages / 2));
-        $endPage = min($total_pages, $startPage + $visiblePages - 1);
-
-        if ($startPage > 1) {
-            $paginationHTML .= '<li class="page-item"><span class="page-link">...</span></li>';
-        }
-
-        for ($i = $startPage; $i <= $endPage; $i++) {
-            $paginationHTML .= '<li class="page-item ' . (($page == $i) ? 'active' : '') . '">
-                                <a class="page-link" href="#" data-page="' . $i . '">' . $i . '</a>
-                            </li>';
-        }
-
-        if ($endPage < $total_pages) {
-            $paginationHTML .= '<li class="page-item"><span class="page-link">...</span></li>';
-        }
-
-        $paginationHTML .= '<li class="page-item ' . (($page >= $total_pages) ? 'disabled' : '') . '">
-                            <a class="page-link" href="#" data-page="' . ($page + 1) . '">Next</a>
-                        </li>';
-        $paginationHTML .= '<li class="page-item ' . (($page >= $total_pages) ? 'disabled' : '') . '">
-                            <a class="page-link" href="#" data-page="' . $total_pages . '">Last</a>
-                        </li>';
-
-        $paginationHTML .= '</ul>
-            </nav>';
-
-        return $paginationHTML;
+        return self::build($page, $total_pages, $visiblePages, static fn(int $number): string => '#');
     }
 
+    /** @param callable(int):string $link */
+    private static function build(int $page, int $totalPages, int $visiblePages, callable $link): string
+    {
+        $totalPages = max(1, $totalPages);
+        $page = max(1, min($page, $totalPages));
+        $visiblePages = max(1, $visiblePages);
+
+        $item = static fn(int $number, string $label, string $class): string => '<li class="page-item ' . $class . '"><a class="page-link" href="' . $link($number) . '" data-page="' . $number . '">' . $label . '</a></li>';
+        $gap = '<li class="page-item"><span class="page-link">...</span></li>';
+        $atStart = $page <= 1 ? 'disabled' : '';
+        $atEnd = $page >= $totalPages ? 'disabled' : '';
+
+        $last = min($totalPages, max(1, $page - intdiv($visiblePages, 2)) + $visiblePages - 1);
+        $first = max(1, $last - $visiblePages + 1);
+
+        $html = '<nav><ul class="pagination">' . $item(1, 'First', $atStart) . $item(max(1, $page - 1), 'Previous', $atStart);
+        $html .= $first > 1 ? $gap : '';
+        for ($number = $first; $number <= $last; $number++) {
+            $html .= $item($number, (string) $number, $number === $page ? 'active' : '');
+        }
+        $html .= $last < $totalPages ? $gap : '';
+
+        return $html . $item(min($totalPages, $page + 1), 'Next', $atEnd) . $item($totalPages, 'Last', $atEnd) . '</ul></nav>';
+    }
 }

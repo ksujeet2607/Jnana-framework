@@ -13,7 +13,7 @@ The consuming project (`jnana/jnana` or another application) owns domain code an
 - `jnana/Routes/`: route attributes (`Get`, `Post`, `RouteGroup`, `Route`).
 - `jnana/Middleware/`: middleware contract, dispatcher, built-in middleware.
 - `jnana/Security/`: authentication strategies, guards, password hashing, authorization and security services.
-- `jnana/Database/`: database abstractions and Doctrine/DBAL adapters, including null implementations.
+- `jnana/Database/`: `ConnectionManager` for named connections, database abstractions and Doctrine/DBAL adapters, including null implementations.
 - `jnana/Template/`, `jnana/Utilities/`, `jnana/Helpers/`, `jnana/Facades/`: view compilation/rendering, common utilities, procedural helpers and facade access.
 - `core/CLI/Commands/`: bundled console command implementations. Registering/executing commands is the responsibility of the application's CLI entry point.
 

@@ -122,7 +122,7 @@ class Files
 
         // ensure folder exists
         if (!is_dir($this->folder)) {
-            if (!@mkdir($this->folder, 0777, true)) {
+            if (!@mkdir($this->folder, 0775, true) && !is_dir($this->folder)) {
                 return ['status' => 'error', 'error' => "Failed to create upload directory: {$this->folder}"];
             }
         }
@@ -278,7 +278,6 @@ class Files
                 }
                 // quality: 0-100
                 imagejpeg($image, $path, $quality);
-                imagedestroy($image);
                 break;
 
             case 'image/png':
@@ -292,14 +291,12 @@ class Files
                 imagealphablending($image, false);
                 imagesavealpha($image, true);
                 imagepng($image, $path, $pngCompression);
-                imagedestroy($image);
                 break;
 
             case 'image/gif':
                 $image = @imagecreatefromgif($path);
                 if (!$image) return;
                 imagegif($image, $path);
-                imagedestroy($image);
                 break;
 
             default:

@@ -147,7 +147,8 @@ final class DoctrineRecordAccessService
         $this->entityManager->flush();
 
         if (!$this->tenantContext->isBackgroundJob()) {
-            $this->recordAccess->assertSameTenant($entity, $tenantField, 'tenant_id');
+            $userTenantField = array_key_exists('tenant_id', $this->tenantContext->authenticatedUser()) ? 'tenant_id' : 'company_id';
+            $this->recordAccess->assertSameTenant($entity, $tenantField, $userTenantField);
             $this->recordAccess->assertOwner($entity, $ownerField, 'id');
         }
         return $entity;

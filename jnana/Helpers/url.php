@@ -2,8 +2,9 @@
 if (! function_exists('base_uri')) {
     function base_uri():string
     {
-        $protocol = isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? "https" : "http";
-        $host = $_SERVER['HTTP_HOST'];
+        $protocol = !empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off' ? "https" : "http";
+        // Commands have no host.
+        $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
         $scriptDir = rtrim(dirname($_SERVER['SCRIPT_NAME']), '/\\');
         return $protocol . "://" . $host . $scriptDir . "/";
     }

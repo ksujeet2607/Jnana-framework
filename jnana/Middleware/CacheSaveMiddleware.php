@@ -25,8 +25,14 @@ class CacheSaveMiddleware implements MiddlewareInterface
      */
     public function process(Request $request, Response $response, callable $next): Response
     {
+        $response = $next($request, $response);
+
+        if (!PageCache::mayUse($request) || !PageCache::mayStore($response)) {
+            return $response;
+        }
+
         // Cache the response after controller execution
-        $cacheKey = $this->generateCacheKey($request);
+        $cacheKey = PageCache::key($request);
 
         $cachedResponse = $this->cache->getItem($cacheKey);
         if (!$cachedResponse->isHit()) {
@@ -45,14 +51,6 @@ class CacheSaveMiddleware implements MiddlewareInterface
 
         // Return the response
         return $response;
-    }
-
-    /**
-     * Generate a cache key based on request parameters.
-     */
-    private function generateCacheKey(Request $request): string
-    {
-        return md5($request->getMethod() . $request->getFullUri());
     }
 
 }

@@ -4,11 +4,9 @@ namespace Core;
 
 use DI\Container;
 use DI\ContainerBuilder;
-use Doctrine\ORM\EntityManager;
 use Doctrine\ORM\EntityManagerInterface;
-use Doctrine\ORM\ORMSetup;
 use Jnana\Contracts\ServiceProviderInterface;
-use Jnana\Database\Database;
+use Jnana\Database\ConnectionManager;
 use Jnana\Database\DatabaseInterface;
 use Jnana\Database\NullDatabase;
 use Jnana\Database\NullEntityManager;
@@ -17,8 +15,10 @@ use Jnana\Security\DatabaseAuthStrategy;
 use Jnana\Security\FileAuthStrategy;
 use Jnana\Security\SecurityService;
 use PDO;
+use Psr\Cache\CacheItemPoolInterface;
 use Psr\Container\ContainerInterface;
 use Psr\Log\LoggerInterface;
+use Psr\SimpleCache\CacheInterface as SimpleCacheInterface;
 use Symfony\Component\Cache\Adapter\FilesystemAdapter;
 use Symfony\Component\Cache\Psr16Cache;
 use Symfony\Contracts\Cache\CacheInterface;
@@ -35,8 +35,8 @@ final class ContainerFactory
 
         self::registerCoreDefinitions($containerBuilder, $config, $logger, $paths);
         self::registerAuth($containerBuilder, $config, $logger);
-        self::registerEntityManager($containerBuilder, $logger, $paths);
-        self::registerCache($containerBuilder);
+        self::registerEntityManager($containerBuilder, $config, $logger);
+        self::registerCache($containerBuilder, $paths);
 
         self::applyManualBindings($containerBuilder, $config, $logger);
         self::registerProviders($containerBuilder, $config, $logger, $paths);
@@ -53,9 +53,10 @@ final class ContainerFactory
             ConfigManager::class => $config,
             ApplicationPaths::class => $paths,
             LoggerInterface::class => $logger,
-            DatabaseInterface::class => !empty($config->getDatabaseConfig())
-                ? \DI\create(Database::class)->constructor($config->getDatabaseConfig())
-                : \DI\create(NullDatabase::class),
+            ConnectionManager::class => fn() => new ConnectionManager($config->getDatabaseConfig(), $paths, filter_var(getenv('APP_DEBUG'), FILTER_VALIDATE_BOOLEAN)),
+            DatabaseInterface::class => fn(ContainerInterface $c) => $c->get(ConnectionManager::class)->has()
+                ? $c->get(ConnectionManager::class)->database()
+                : new NullDatabase(),
             PDO::class => fn(ContainerInterface $c) => $c->get(DatabaseInterface::class)->getPdo(),
 
             SecurityService::class => function (ContainerInterface $c) {
@@ -92,39 +93,50 @@ final class ContainerFactory
             },
         ]);
 
+        $containerBuilder->addDefinitions([
+            // Its constructor is private: the tenant always comes from the signed-in user.
+            \Jnana\Security\TenantContext::class => fn(ContainerInterface $c) => \Jnana\Security\TenantContext::fromAuthentication($c->get(\Jnana\Security\AuthManager::class)),
+        ]);
+
         $logger->info('Auth strategy registered');
     }
 
-    private static function registerCache(ContainerBuilder $containerBuilder): void
+    private static function registerCache(ContainerBuilder $containerBuilder, ApplicationPaths $paths): void
     {
         $containerBuilder->addDefinitions([
-            CacheInterface::class => fn() => new Psr16Cache(new FilesystemAdapter()),
+            // One store for the three common cache interfaces, inside the application's own storage.
+            CacheItemPoolInterface::class => fn() => new FilesystemAdapter('', 0, $paths->storage('framework/temp/app-cache')),
+            SimpleCacheInterface::class => fn(ContainerInterface $c) => new Psr16Cache($c->get(CacheItemPoolInterface::class)),
+            CacheInterface::class => fn(ContainerInterface $c) => $c->get(CacheItemPoolInterface::class),
         ]);
     }
 
-    private static function registerEntityManager(ContainerBuilder $containerBuilder, LoggerInterface $logger, ApplicationPaths $paths): void
+    private static function registerEntityManager(ContainerBuilder $containerBuilder, ConfigManager $config, LoggerInterface $logger): void
     {
         $containerBuilder->addDefinitions([
             NullEntityManager::class => fn() => new NullEntityManager(),
-            EntityManagerInterface::class => function (ContainerInterface $c) use ($paths) {
+            EntityManagerInterface::class => function (ContainerInterface $c) {
                 $database = $c->get(DatabaseInterface::class);
                 if ($database instanceof NullDatabase) {
                     return $c->get(NullEntityManager::class);
                 }
 
-                $isDevMode = filter_var(getenv('APP_DEBUG'), FILTER_VALIDATE_BOOLEAN);
+                $connections = $c->get(ConnectionManager::class);
 
-                $ormConfig = ORMSetup::createAttributeMetadataConfiguration([$paths->app('app/Entities')], $isDevMode);
-                $proxyDir = $paths->app('app/Proxies');
-                if (!is_dir($proxyDir)) {
-                    mkdir($proxyDir, 0775, true);
-                }
-                $ormConfig->setProxyDir($proxyDir);
-                $ormConfig->setProxyNamespace('App\\Proxies');
-
-                return new EntityManager($database->getConnection(), $ormConfig);
+                // An application may bind its own DatabaseInterface; the entity manager then follows it.
+                return $connections->has() && $database === $connections->database()
+                    ? $connections->entityManager()
+                    : $connections->createEntityManager($database->getConnection());
             },
         ]);
+
+        // Named connections can be injected: #[Inject('db.reports')] and #[Inject('em.reports')].
+        foreach (array_keys((array) ($config->getDatabaseConfig()['connections'] ?? [])) as $name) {
+            $containerBuilder->addDefinitions([
+                "db.{$name}" => fn(ContainerInterface $c) => $c->get(ConnectionManager::class)->database((string) $name),
+                "em.{$name}" => fn(ContainerInterface $c) => $c->get(ConnectionManager::class)->entityManager((string) $name),
+            ]);
+        }
 
         $logger->info('Entity manager registered');
     }

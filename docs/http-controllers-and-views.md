@@ -6,7 +6,7 @@ Use `Jnana\\Http\\Request`, `Jnana\\Http\\Response` and `Jnana\\Http\\RedirectRe
 
 ## Controller base class
 
-Application controllers should normally extend an application-owned base controller, which itself extends `Jnana\\Http\\Controllers\\BaseController`:
+Application controllers should normally extend an application-owned base controller, which itself extends `Jnana\\Http\\Controllers\\Foundation`:
 
 ```php
 namespace App\Controllers;
@@ -39,7 +39,7 @@ The base controller implements `ControllerLifecycle`. Override `onBeforeAction(R
 
 The default application skeleton stores PHP views under `public/views`. `render('welcome')` resolves a view through the framework's view facade/renderer and returns a response. Pass data as an associative array; keys become the view's local variables according to the renderer implementation.
 
-Use `view_path()` to build a filesystem path to a view, not a public URL. Escape untrusted values at output time (e.g. `htmlspecialchars($value, ENT_QUOTES, 'UTF-8')`). Do not assume view templates are safe for arbitrary raw HTML.
+Use `view_path()` to build a filesystem path to a view, not a public URL. In templates, `{{{ $value }}}` escapes and `{{ $value }}` does **not**; in plain PHP use `esc($value)`. Escape everything that people can type.
 
 ## URL and filesystem path distinction
 

@@ -40,7 +40,7 @@ class Request
         $this->server = $_SERVER ?? [];
 
         $this->method = $this->detectMethod();
-        $this->uri = strtok($this->server['REQUEST_URI'] ?? '/', '?');
+        $this->uri = explode('?', (string) ($this->server['REQUEST_URI'] ?? '/'), 2)[0] ?: '/';
 
         $this->headers = $this->normalizeHeaders(
             function_exists('getallheaders') ? getallheaders() : []
@@ -270,15 +270,11 @@ class Request
      |---------------------------------------------------------- */
 
     /**
-     * Get client IP address (basic proxy-aware)
+     * Get client IP address. X-Forwarded-For counts only from proxies in TRUSTED_PROXIES.
      */
     public function getClientIp(): string
     {
-        if (!empty($this->server['HTTP_X_FORWARDED_FOR'])) {
-            return trim(explode(',', $this->server['HTTP_X_FORWARDED_FOR'])[0]);
-        }
-
-        return $this->server['REMOTE_ADDR'] ?? '0.0.0.0';
+        return ClientIp::resolve($this->server);
     }
 
     /* ---------------------------------------------------------
@@ -293,12 +289,11 @@ class Request
         $method = strtoupper($this->server['REQUEST_METHOD'] ?? 'GET');
 
         if ($method === 'POST') {
-            if (!empty($_POST['_method'])) {
-                return strtoupper($_POST['_method']);
-            }
+            $override = $_POST['_method'] ?? $this->server['HTTP_X_HTTP_METHOD_OVERRIDE'] ?? null;
 
-            if (!empty($this->server['HTTP_X_HTTP_METHOD_OVERRIDE'])) {
-                return strtoupper($this->server['HTTP_X_HTTP_METHOD_OVERRIDE']);
+            // Never GET, HEAD or OPTIONS: those skip the CSRF check.
+            if (is_string($override) && in_array(strtoupper($override), ['PUT', 'PATCH', 'DELETE'], true)) {
+                return strtoupper($override);
             }
         }
 
